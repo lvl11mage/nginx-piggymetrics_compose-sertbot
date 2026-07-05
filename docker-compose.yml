@@ -1,0 +1,202 @@
+services:
+  mongodb:
+    image: mongo:4.4
+    container_name: mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    networks:
+      - backend
+
+  nginx:
+    image: nginx:alpine
+    container_name: nginx
+    restart: unless-stopped
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./certbot/conf:/etc/letsencrypt
+      - ./certbot/www:/var/www/certbot
+    ports:
+      - "80:80"
+      - "443:443"
+    networks:
+      - backend
+    depends_on:
+      - gateway
+
+  certbot:
+    image: certbot/certbot
+    container_name: certbot
+    volumes:
+      - ./certbot/conf:/etc/letsencrypt
+      - ./certbot/www:/var/www/certbot
+    networks:
+      - backend
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    networks:
+      - backend
+
+  config:
+    image: piggymetrics/config
+    container_name: config
+    restart: unless-stopped
+    environment:
+      APP_SLEEP: 45
+      CONFIG_SERVICE_PASSWORD: 123
+      SPRING_PROFILES_ACTIVE: native
+      SPRING_CLOUD_BUS_ENABLE: "false"
+    ports:
+      - "8888:8888"
+    volumes:
+      - ./config/src/main/resources/shared:/shared
+    networks:
+      - backend
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+
+  monitoring:
+    image: piggymetrics/monitoring
+    container_name: monitoring
+    restart: unless-stopped
+    environment:
+      APP_SLEEP: 70
+      SPRING_PROFILES_ACTIVE: docker
+      CONFIG_SERVICE_PASSWORD: 123
+    ports:
+      - "8989:8989"
+    networks:
+      - backend
+    depends_on:
+      - config
+      - registry
+
+  notification-service:
+    image: piggymetrics/notification-service
+    container_name: notification_service
+    restart: unless-stopped
+    environment:
+      APP_SLEEP: 70
+      SPRING_PROFILES_ACTIVE: docker
+      CONFIG_SERVICE_PASSWORD: 123
+    ports:
+      - "8000:8000"
+    networks:
+      - backend
+    depends_on:
+      - config
+      - registry
+
+  auth-service:
+    image: piggymetrics/auth-service
+    container_name: auth_service
+    restart: unless-stopped
+    environment:
+      APP_SLEEP: 70
+      SPRING_PROFILES_ACTIVE: docker
+      CONFIG_SERVICE_PASSWORD: 123
+    ports:
+      - "5000:5000"
+    networks:
+      - backend
+    depends_on:
+      - config
+      - registry
+
+  statistics-service:
+    image: piggymetrics/statistics-service
+    container_name: statistics_service
+    restart: unless-stopped
+    environment:
+      APP_SLEEP: 70
+      SPRING_PROFILES_ACTIVE: docker
+      CONFIG_SERVICE_PASSWORD: 123
+    ports:
+      - "7000:7000"
+    networks:
+      - backend
+    depends_on:
+      - config
+      - registry
+
+  gateway:
+    image: piggymetrics/gateway
+    container_name: gateway
+    restart: unless-stopped
+    environment:
+      APP_SLEEP: 70
+      SPRING_PROFILES_ACTIVE: docker
+      CONFIG_SERVICE_PASSWORD: 123
+    ports:
+      - "4000:4000"
+    networks:
+      - backend
+    depends_on:
+      - config
+      - registry
+
+  zipkin:
+    image: piggymetrics/zipkin
+    container_name: zipkin
+    restart: unless-stopped
+    environment:
+      APP_SLEEP: 70
+      SPRING_PROFILES_ACTIVE: docker
+      CONFIG_SERVICE_PASSWORD: 123
+    ports:
+      - "9411:9411"
+    networks:
+      - backend
+    depends_on:
+      - config
+      - registry
+
+  account-service:
+    image: piggymetrics/account-service
+    container_name: account_service
+    restart: unless-stopped
+    environment:
+      APP_SLEEP: 70
+      SPRING_PROFILES_ACTIVE: docker
+      CONFIG_SERVICE_PASSWORD: 123
+    ports:
+      - "6000:6000"
+    networks:
+      - backend
+    depends_on:
+      - config
+      - registry
+
+  registry:
+    image: piggymetrics/registry
+    container_name: registry
+    restart: unless-stopped
+    environment:
+      APP_SLEEP: 60
+      SPRING_PROFILES_ACTIVE: docker
+      CONFIG_SERVICE_PASSWORD: 123
+    ports:
+      - "8761:8761"
+    networks:
+      - backend
+    depends_on:
+      - config
+
+networks:
+  backend:
+    driver: bridge
