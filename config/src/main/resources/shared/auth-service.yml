@@ -27,4 +27,4 @@ spring.profiles: docker
 spring:
   data:
     mongodb:
-      host: auth-mongodb
+      host: mongodb

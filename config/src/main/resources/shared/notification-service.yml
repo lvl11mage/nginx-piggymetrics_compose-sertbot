@@ -61,5 +61,5 @@ security:
 spring:
   data:
     mongodb:
-      host: notification-mongodb
+      host: mongodb
 

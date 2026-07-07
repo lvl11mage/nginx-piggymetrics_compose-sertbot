@@ -34,4 +34,4 @@ security:
 spring:
   data:
     mongodb:
-      host: statistics-mongodb
+      host: mongodb

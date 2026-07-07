@@ -35,4 +35,4 @@ security:
 spring:
   data:
     mongodb:
-      host: account-mongodb
+      host: mongodb

@@ -61,8 +61,6 @@ services:
       SPRING_CLOUD_BUS_ENABLE: "false"
     ports:
       - "8888:8888"
-    volumes:
-      - ./config/src/main/resources/shared:/shared
     networks:
       - backend
     depends_on:
