@@ -8,7 +8,8 @@ services:
       - "27017:27017"
     volumes:
       - mongodb_data:/data/db
-    networks: [backend]
+    networks:
+      - backend
     healthcheck:
       test: ["CMD","mongo","--quiet","--eval","db.adminCommand('ping').ok"]
       interval: 10s
@@ -24,7 +25,8 @@ services:
       - "15672:15672"
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
-    networks: [backend]
+    networks:
+      - backend
     healthcheck:
       test: ["CMD","rabbitmq-diagnostics","ping"]
       interval: 10s
@@ -42,7 +44,8 @@ services:
       SPRING_CLOUD_BUS_ENABLE: "false"
     ports:
       - "8888:8888"
-    networks: [backend]
+    networks:
+      - backend
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -57,7 +60,8 @@ services:
       CONFIG_SERVICE_PASSWORD: "123"
     ports:
       - "8761:8761"
-    networks: [backend]
+    networks:
+      - backend
     depends_on:
       config:
         condition: service_started
@@ -70,8 +74,10 @@ services:
       APP_SLEEP: 70
       SPRING_PROFILES_ACTIVE: docker
       CONFIG_SERVICE_PASSWORD: "123"
-    ports: ["5000:5000"]
-    networks: [backend]
+    ports:
+      - "5000:5000"
+    networks:
+      - backend
     depends_on:
       registry:
         condition: service_started
@@ -83,8 +89,10 @@ services:
     container_name: account_service
     restart: unless-stopped
     environment: *spring_env
-    ports: ["6000:6000"]
-    networks: [backend]
+    ports:
+      - "6000:6000"
+    networks:
+      - backend
     depends_on:
       registry:
         condition: service_started
@@ -96,8 +104,10 @@ services:
     container_name: statistics_service
     restart: unless-stopped
     environment: *spring_env
-    ports: ["7000:7000"]
-    networks: [backend]
+    ports:
+      - "7000:7000"
+    networks:
+      - backend
     depends_on:
       registry:
         condition: service_started
@@ -109,8 +119,10 @@ services:
     container_name: notification_service
     restart: unless-stopped
     environment: *spring_env
-    ports: ["8000:8000"]
-    networks: [backend]
+    ports:
+      - "8000:8000"
+    networks:
+      - backend
     depends_on:
       registry:
         condition: service_started
@@ -122,8 +134,10 @@ services:
     container_name: gateway
     restart: unless-stopped
     environment: *spring_env
-    ports: ["4000:4000"]
-    networks: [backend]
+    ports:
+      - "4000:4000"
+    networks:
+      - backend
     depends_on:
       registry:
         condition: service_started
@@ -135,8 +149,10 @@ services:
     container_name: zipkin
     restart: unless-stopped
     environment: *spring_env
-    ports: ["9411:9411"]
-    networks: [backend]
+    ports:
+      - "9411:9411"
+    networks:
+      - backend
     depends_on:
       registry:
         condition: service_started
@@ -146,8 +162,10 @@ services:
     container_name: monitoring
     restart: unless-stopped
     environment: *spring_env
-    ports: ["8989:8989"]
-    networks: [backend]
+    ports:
+      - "8989:8989"
+    networks:
+      - backend
     depends_on:
       registry:
         condition: service_started
@@ -160,7 +178,8 @@ services:
     volumes:
       - ./certbot/conf:/etc/letsencrypt
       - ./certbot/www:/var/www/certbot
-    networks: [backend]
+    networks:
+      - backend
 
   nginx:
     image: nginx:alpine
@@ -177,7 +196,8 @@ services:
       - ./nginx/conf.d:/etc/nginx/conf.d:ro
       - ./certbot/conf:/etc/letsencrypt
       - ./certbot/www:/var/www/certbot
-    networks: [backend]
+    networks:
+      - backend
 
 volumes:
   mongodb_data:
