@@ -12,8 +12,8 @@ FROM eclipse-temurin:8-jre
 ENV SPRING_OUTPUT_ANSI_ENABLED=ALWAYS \
     APP_SLEEP=0 \
     JAVA_OPTS="" \
-    RUN_ARGS="" \
-    SPRING_PROFILES_ACTIVE=docker
+    RUN_ARGS=""
+
 VOLUME /tmp
 RUN useradd -m admin
 WORKDIR /home/admin
