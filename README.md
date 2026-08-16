@@ -1,3 +1,10 @@
+## Architecture
+
+The following diagram shows the main PiggyMetrics services, their dependencies and communication flow.
+
+<img width="1280" height="853" alt="photo_2026-07-09_15-17-09" src="https://github.com/user-attachments/assets/2e2591fc-672b-4685-bb63-f3ff306ad6ca" />
+
+
 # Management Script
 
 Для управления Docker Compose stack используется собственный Bash-скрипт:
