@@ -1,132 +1,596 @@
-# Piggy Metrics
+# Management Script
 
-[The original project](https://github.com/sqshq/PiggyMetrics).
+Для управления Docker Compose stack используется собственный Bash-скрипт:
 
-## Change List
+```bash
+./manage.sh
+```
 
-* Upgrade Spring Cloud to [Dalston.SR4](https://mvnrepository.com/artifact/org.springframework.cloud/spring-cloud-dependencies/Dalston.SR4)
-* Added Zipkin and Sleuth
-* Improvement of Dockerfile such as `RUN_ARGS` & `JAVA_OPTS` environment variable support
-* Removed some unit tests 
-* YAML template for Alauda Cloud
-* Added spring profile docker for each service's spring config file.
-* Added fallback class to all FeignClients
-* Added spring-cloud-bus dependency to Config server for testing {config_server_ip}:9876/bus/refresh
-* Added swagger-ui support for gateway. But swagger-ui for accounts service does not work, why? 
+Скрипт является удобной оболочкой над `docker compose` и позволяет выполнять основные операции без необходимости запоминать Compose-команды.
 
-## Docker Images 
+Перед выполнением команд скрипт проверяет наличие Docker и доступность Docker Compose.
 
-* index.alauda.cn/claas/piggy-rabbitmq:3-management
-* index.alauda.cn/claas/piggy-mongodb
-	* shipped with init scripts
-* index.alauda.cn/claas/piggy-elasticsearch:update
-	* single node mode
-	* Zipkin dependency
-* index.alauda.cn/claas/piggy-config
-* index.alauda.cn/claas/piggy-registry
-* index.alauda.cn/claas/piggy-gateway
-* index.alauda.cn/claas/piggy-auth-service
-* index.alauda.cn/claas/piggy-account-service
-* index.alauda.cn/claas/piggy-statistics-service
-* index.alauda.cn/claas/piggy-notification-service
-* index.alauda.cn/claas/piggy-monitoring
-* index.alauda.cn/claas/piggy-zipkin
+---
 
-## Sample YAML for Alauda Cloud
-[Alauda.yaml](./alauda.yml)
+## Make script executable
 
-## CL for testing images with docker
+После клонирования репозитория необходимо убедиться, что скрипт имеет права на выполнение:
 
-`docker run -d -p 15672:15672 -p 5672:5672  --name rabbitmq index.alauda.cn/claas/piggy-rabbitmq:3-management`
+```bash
+chmod +x manage.sh
+```
 
-`docker run -d -p 27017:27017 \
---env INIT_DUMP="account-service-dump.js" \
---env MONGODB_PASSWORD="admin" \
---name data-mongodb index.alauda.cn/claas/piggy-mongodb`
+После этого команды можно выполнять напрямую:
 
-`docker run -d -p 9200:9200 -p 9300:9300 -e "discovery.type=single-node" --env ES_JAVA_OPTS='-Xms64m -Xmx64m' --name elasticsearch docker.elastic.co/elasticsearch/elasticsearch:5.6.1`
+```bash
+./manage.sh start
+```
 
+---
 
-`docker run --rm -p 8888:8888 --env CONFIG_SERVICE_PASSWORD="admin" \
---env RUN_ARGS="--spring.profiles.active=docker " \
---env ALAUDA_GIT="https://github.com/PiggyMetrics/AppConfig.git" \
---env ALAUDA_GIT_USER="PiggyMetrics" --env ALAUDA_GIT_PASSWORD="alauda1234" \
---link rabbitmq:rabbitmq \
---name config   index.alauda.cn/claas/piggy-config`
-`curl http://user:admin@localhost:8888/auth_service-docker.yml`
+## Start
 
+Запустить весь PiggyMetrics stack:
 
-`docker run --rm -p 8761:8761  --env CONFIG_SERVICE_PASSWORD="admin" \
---env RUN_ARGS="--spring.profiles.active=docker " \
---link config:config --name registry  index.alauda.cn/claas/piggy-registry`
-`http://localhost:8761`
+```bash
+./manage.sh start
+```
 
-`docker run --rm -p 4000:4000 \
---env CONFIG_SERVICE_PASSWORD="admin" \
---env RUN_ARGS="--spring.profiles.active=docker " \
---link config:config --link registry:registry \
---name gateway  index.alauda.cn/claas/piggy-gateway`
+Выполняется:
 
-http://localhost:4000/swagger-ui.html
+```bash
+docker compose up -d
+```
 
-`docker run --rm -p 5000:5000 \
---env CONFIG_SERVICE_PASSWORD="admin" \
---env NOTIFICATION_SERVICE_PASSWORD="admin" \
---env STATISTICS_SERVICE_PASSWORD="admin" \
---env ACCOUNT_SERVICE_PASSWORD="admin" \
---env MONGODB_PASSWORD="admin" \
---env RUN_ARGS="--spring.profiles.active=docker " \
---link config:config --link registry:registry \
---link data-mongodb:auth-mongodb \
---link rabbitmq:rabbitmq \
---name auth-service index.alauda.cn/claas/piggy-auth-service`
+После запуска скрипт автоматически показывает состояние контейнеров:
 
-`docker run --rm -p 6000:6000 \
---env CONFIG_SERVICE_PASSWORD="admin" \
---env ACCOUNT_SERVICE_PASSWORD="admin" \
---env MONGODB_PASSWORD="admin" \
---env RUN_ARGS="--spring.profiles.active=docker " \
---link config:config --link registry:registry \
---link data-mongodb:account-mongodb \
---link auth-service:auth-service \
---link rabbitmq:rabbitmq \
---name account-service index.alauda.cn/claas/piggy-account-service`
+```text
+==================================================
+ Состояние сервисов
+==================================================
+```
 
-`docker run --rm -p 7000:7000 \
---env CONFIG_SERVICE_PASSWORD="admin" \
---env STATISTICS_SERVICE_PASSWORD="admin" \
---env MONGODB_PASSWORD="admin" \
---env RUN_ARGS="--spring.profiles.active=docker " \
---link config:config --link registry:registry \
---link data-mongodb:statistics-mongodb \
---link rabbitmq:rabbitmq \
---link auth-service:auth-service \
---name statistics-service index.alauda.cn/claas/piggy-statistics-service`
+---
 
-`docker run --rm -p 8000:8000 \
---env CONFIG_SERVICE_PASSWORD="admin" \
---env NOTIFICATION_SERVICE_PASSWORD="admin" \
---env MONGODB_PASSWORD="admin" \
---env RUN_ARGS="--spring.profiles.active=docker " \
---link config:config --link registry:registry \
---link data-mongodb:notification-mongodb \
---link rabbitmq:rabbitmq \
---link auth-service:auth-service \
---name notification-service index.alauda.cn/claas/piggy-notification-service`
+## Stop
 
-`docker run --rm -p 8989:8989 -p 8080:8080 \
---env CONFIG_SERVICE_PASSWORD="admin" \
---env RUN_ARGS="--spring.profiles.active=docker " \
---link config:config --link registry:registry \
---link rabbitmq:rabbitmq \
---name monitoring index.alauda.cn/claas/piggy-monitoring`
-`http://localhost:8080`
+Остановить все контейнеры:
 
-`docker run --rm -p 9411:9411 \
---env CONFIG_SERVICE_PASSWORD="admin" \
---env RUN_ARGS="--spring.profiles.active=docker " \
---link config:config --link registry:registry \
---link rabbitmq:rabbitmq --name zipkin index.alauda.cn/claas/piggy-zipkin`
-`http://localhost:9411`
+```bash
+./manage.sh stop
+```
 
+Используется:
 
+```bash
+docker compose stop
+```
+
+Контейнеры не удаляются и могут быть снова запущены командой:
+
+```bash
+./manage.sh start
+```
+
+---
+
+## Restart
+
+Перезапустить все сервисы:
+
+```bash
+./manage.sh restart
+```
+
+Используется:
+
+```bash
+docker compose restart
+```
+
+---
+
+## Rebuild
+
+Пересобрать Docker images и пересоздать контейнеры:
+
+```bash
+./manage.sh rebuild
+```
+
+Выполняется:
+
+```bash
+docker compose up -d --build --force-recreate
+```
+
+Эта команда используется после изменений в Dockerfile или исходном коде сервисов, когда требуется собрать новые Docker images.
+
+---
+
+## Status
+
+Проверить состояние всех сервисов:
+
+```bash
+./manage.sh status
+```
+
+Аналогично:
+
+```bash
+docker compose ps
+```
+
+Пример:
+
+```text
+NAME                  STATUS
+mongodb               Up
+rabbitmq              Up
+config                Up
+registry              Up
+auth_service          Up
+account_service       Up
+statistics_service    Up
+notification_service  Up
+gateway               Up
+zipkin                Up
+monitoring            Up
+nginx                 Up
+```
+
+---
+
+## Logs
+
+Показать логи всех сервисов:
+
+```bash
+./manage.sh logs
+```
+
+Скрипт запускает:
+
+```bash
+docker compose logs -f
+```
+
+Для конкретного Compose service:
+
+```bash
+./manage.sh logs account-service
+```
+
+```bash
+./manage.sh logs gateway
+```
+
+```bash
+./manage.sh logs auth-service
+```
+
+```bash
+./manage.sh logs registry
+```
+
+```bash
+./manage.sh logs config
+```
+
+Важно: для этой команды используется **имя Compose service**, а не обязательно `container_name`.
+
+Например:
+
+```text
+Compose service: account-service
+Container name:  account_service
+```
+
+Поэтому:
+
+```bash
+./manage.sh logs account-service
+```
+
+а не:
+
+```bash
+./manage.sh logs account_service
+```
+
+---
+
+# NGINX management
+
+Для проверки конфигурации и перезапуска NGINX:
+
+```bash
+./manage.sh nginx
+```
+
+Скрипт выполняет:
+
+```bash
+docker compose exec nginx nginx -t
+```
+
+Если конфигурация корректна, затем выполняется:
+
+```bash
+docker compose restart nginx
+```
+
+Таким образом, после изменения:
+
+```text
+nginx/nginx.conf
+nginx/conf.d/*
+```
+
+можно выполнить:
+
+```bash
+./manage.sh nginx
+```
+
+вместо ручного запуска нескольких Docker-команд.
+
+---
+
+# NGINX access restriction
+
+NGINX дополнительно защищён ограничением доступа по публичному IP-адресу.
+
+В конфигурации NGINX используется политика:
+
+```nginx
+deny all;
+allow YOUR_PUBLIC_IP;
+```
+
+То есть **весь входящий HTTP/HTTPS-трафик по умолчанию запрещён**, а доступ разрешён только с указанного публичного IP-адреса.
+
+Логика доступа:
+
+```text
+Internet
+    │
+    ▼
+  NGINX
+    │
+    ├── YOUR_PUBLIC_IP ──► ALLOW
+    │
+    └── Other IPs ───────► DENY
+```
+
+Это означает, что даже при наличии доступного публичного HTTPS endpoint обратиться к приложению сможет только клиент с разрешённого IP.
+
+Правило реализовано непосредственно в конфигурации NGINX:
+
+```nginx
+deny all;
+allow YOUR_PUBLIC_IP;
+```
+
+> При изменении публичного IP необходимо обновить `allow` в конфигурации NGINX и применить изменения:
+
+```bash
+./manage.sh nginx
+```
+
+Перед перезапуском скрипт автоматически проверяет конфигурацию через:
+
+```bash
+docker compose exec nginx nginx -t
+```
+
+Если конфигурация содержит ошибку, NGINX не будет перезапущен.
+
+---
+
+# SSL / Certbot
+
+Для проверки и продления Let's Encrypt сертификатов:
+
+```bash
+./manage.sh certbot
+```
+
+Скрипт выполняет:
+
+```bash
+docker compose run --rm certbot renew
+```
+
+После Certbot проверяется конфигурация NGINX:
+
+```bash
+docker compose exec nginx nginx -t
+```
+
+и NGINX перезапускается:
+
+```bash
+docker compose restart nginx
+```
+
+Полный workflow:
+
+```text
+manage.sh certbot
+       │
+       ▼
+Certbot renew
+       │
+       ▼
+NGINX configuration test
+       │
+       ▼
+NGINX restart
+```
+
+---
+
+# Down
+
+Удалить контейнеры Compose:
+
+```bash
+./manage.sh down
+```
+
+Выполняется:
+
+```bash
+docker compose down
+```
+
+Контейнеры удаляются, но volumes не удаляются.
+
+После этого проект можно снова запустить:
+
+```bash
+./manage.sh start
+```
+
+---
+
+# Clean
+
+Полностью очистить Compose resources:
+
+```bash
+./manage.sh clean
+```
+
+Команда запрашивает дополнительное подтверждение:
+
+```text
+Напиши DELETE для подтверждения:
+```
+
+Необходимо ввести:
+
+```text
+DELETE
+```
+
+После подтверждения выполняется:
+
+```bash
+docker compose down -v --remove-orphans
+```
+
+Удаляются контейнеры и обычные Compose volumes.
+
+### MongoDB data
+
+MongoDB volume в текущем проекте объявлен как external:
+
+```yaml
+volumes:
+  mongodb_data:
+    external: true
+    name: myproject_mongodb_data
+```
+
+Поэтому `docker compose down -v` **не удаляет этот external volume автоматически**.
+
+Проверить его наличие:
+
+```bash
+docker volume ls
+```
+
+Проверить информацию:
+
+```bash
+docker volume inspect myproject_mongodb_data
+```
+
+Это позволяет сохранить данные MongoDB даже после удаления Compose-контейнеров.
+
+> Если необходимо действительно удалить MongoDB volume, это нужно делать отдельной командой Docker после дополнительной проверки, поскольку операция необратимо удалит persistent data.
+
+---
+
+# Help
+
+Получить список доступных команд:
+
+```bash
+./manage.sh help
+```
+
+или:
+
+```bash
+./manage.sh --help
+```
+
+Без аргументов скрипт также показывает help:
+
+```bash
+./manage.sh
+```
+
+---
+
+# Management commands
+
+| Command                      | Description                                             |
+| ---------------------------- | ------------------------------------------------------- |
+| `./manage.sh start`          | Запустить весь stack                                    |
+| `./manage.sh stop`           | Остановить контейнеры                                   |
+| `./manage.sh restart`        | Перезапустить контейнеры                                |
+| `./manage.sh rebuild`        | Пересобрать images и пересоздать контейнеры             |
+| `./manage.sh status`         | Показать состояние сервисов                             |
+| `./manage.sh logs`           | Показать логи всех сервисов                             |
+| `./manage.sh logs <service>` | Показать логи конкретного Compose service               |
+| `./manage.sh nginx`          | Проверить конфигурацию и перезапустить NGINX            |
+| `./manage.sh certbot`        | Запустить renewal Let's Encrypt и перезапустить NGINX   |
+| `./manage.sh down`           | Удалить Compose containers                              |
+| `./manage.sh clean`          | Удалить Compose containers, volumes и orphan containers |
+| `./manage.sh help`           | Показать справку                                        |
+
+---
+
+# Typical workflow
+
+### First deployment
+
+```bash
+chmod +x manage.sh
+./manage.sh start
+```
+
+Проверить состояние:
+
+```bash
+./manage.sh status
+```
+
+Посмотреть логи:
+
+```bash
+./manage.sh logs
+```
+
+---
+
+### After application changes
+
+Если изменился код или Dockerfile:
+
+```bash
+./manage.sh rebuild
+```
+
+После сборки:
+
+```bash
+./manage.sh status
+```
+
+При необходимости посмотреть конкретный сервис:
+
+```bash
+./manage.sh logs account-service
+```
+
+---
+
+### After NGINX configuration changes
+
+```bash
+./manage.sh nginx
+```
+
+Скрипт проверит конфигурацию NGINX и только после успешного `nginx -t` выполнит перезапуск.
+
+---
+
+### Certificate renewal
+
+```bash
+./manage.sh certbot
+```
+
+---
+
+### Temporary shutdown
+
+```bash
+./manage.sh stop
+```
+
+Вернуть проект:
+
+```bash
+./manage.sh start
+```
+
+---
+
+### Remove containers
+
+```bash
+./manage.sh down
+```
+
+Данные MongoDB при этом сохраняются в external volume.
+
+---
+
+# Why use manage.sh?
+
+`manage.sh` предоставляет единый интерфейс управления проектом:
+
+```text
+                   manage.sh
+                       │
+        ┌──────────────┼──────────────┐
+        │              │              │
+        ▼              ▼              ▼
+     Docker          NGINX         Certbot
+     Compose
+        │
+        ▼
+  PiggyMetrics
+```
+
+Вместо непосредственного выполнения большого количества Docker Compose команд основные операции выполняются через:
+
+```bash
+./manage.sh <command>
+```
+
+Это упрощает эксплуатацию проекта и снижает вероятность ошибки при ручном вводе команд.
+
+Дополнительно NGINX выполняет роль внешнего security layer: весь доступ запрещён правилом `deny all`, а запросы разрешены только с настроенного публичного IP через `allow`.
+
+Таким образом, архитектура внешнего доступа выглядит следующим образом:
+
+```text
+                    Internet
+                       │
+                       ▼
+                  ┌─────────┐
+                  │  NGINX  │
+                  │ HTTPS   │
+                  └────┬────┘
+                       │
+             ┌─────────┴─────────┐
+             │                   │
+      Allowed Public IP      Other IPs
+             │                   │
+             ▼                   ▼
+          ALLOW                 DENY
+             │
+             ▼
+          Gateway
+             │
+             ▼
+       PiggyMetrics
+```
